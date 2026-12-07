@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 class CellReplacementEngine:
     """
     Afterlife Innovations BaaS: 5-Step Cell Replacement Algorithm Engine
-    Tailored for 6S22P 18650 lithium-ion configuration.
+    Tailored for 8S11P 18650 lithium-ion configuration.
     
     1. Lock Chemistry & Discharge Rates (Hard Gate Filter)
     2. Calculate & Match Absolute Capacity (mAh) within ±250 mAh sliding window
