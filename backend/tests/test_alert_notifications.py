@@ -29,14 +29,14 @@ class PackVoltageAlertTests(unittest.IsolatedAsyncioTestCase):
                     return_value=client_context,
                 ),
             ):
-                await dispatch_new_anomalies(pack_id, "now", {}, 24.15)
-                await dispatch_new_anomalies(pack_id, "now", {}, 24.14)
-                await dispatch_new_anomalies(pack_id, "now", {}, 24.16)
-                await dispatch_new_anomalies(pack_id, "now", {}, 24.15)
+                await dispatch_new_anomalies(pack_id, "now", {}, 24.85)
+                await dispatch_new_anomalies(pack_id, "now", {}, 24.84)
+                await dispatch_new_anomalies(pack_id, "now", {}, 24.86)
+                await dispatch_new_anomalies(pack_id, "now", {}, 24.85)
 
             self.assertEqual(client.get.await_count, 2)
             first_message = client.get.await_args_list[0].kwargs["params"]["text"]
-            self.assertIn("24.15 V", first_message)
+            self.assertIn("24.85 V", first_message)
             self.assertIn("Charge the pack.", first_message)
         finally:
             _active_alert_categories.pop(pack_id, None)

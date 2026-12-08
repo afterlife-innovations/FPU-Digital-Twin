@@ -7,7 +7,7 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-PACK_VOLTAGE_CHARGE_ALERT_THRESHOLD_V = 24.15
+PACK_VOLTAGE_CHARGE_ALERT_THRESHOLD_V = 24.85
 _active_alert_categories: Dict[str, set[tuple[str, str]]] = {}
 
 
