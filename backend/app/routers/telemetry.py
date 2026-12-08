@@ -279,7 +279,10 @@ async def ingest_telemetry(payload: TelemetryPayload):
     await telemetry_store.update(payload)
     await telemetry_logger.log_telemetry_snapshot(payload)
     await dispatch_new_anomalies(
-        payload.pack_id, payload.timestamp, payload.anomaly_flags or {}
+        payload.pack_id,
+        payload.timestamp,
+        payload.anomaly_flags or {},
+        payload.pack_voltage_v,
     )
 
     # Broadcast to all connected Socket.IO clients
@@ -476,7 +479,10 @@ async def ingest_raw_telemetry(
     await telemetry_store.update(payload)
     await telemetry_logger.log_telemetry_snapshot(payload)
     await dispatch_new_anomalies(
-        payload.pack_id, payload.timestamp, payload.anomaly_flags or {}
+        payload.pack_id,
+        payload.timestamp,
+        payload.anomaly_flags or {},
+        payload.pack_voltage_v,
     )
 
     if _sio_server:
