@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Header } from "./components/Header/Header";
 import { PackSummary } from "./components/PackSummary/PackSummary";
 import { PackGrid } from "./components/PackGrid/PackGrid";
@@ -10,12 +10,14 @@ import { CellGradesModal } from "./components/CellGrades/CellGradesModal";
 import { MaintenanceHistoryModal } from "./components/Maintenance/MaintenanceHistoryModal";
 import { BMSFrameInspectorModal } from "./components/BMS/BMSFrameInspectorModal";
 import { AlertsDrawer } from "./components/Alerts/AlertsDrawer";
+import { AnalyticsDashboard } from "./components/Analytics/AnalyticsDashboard";
 import { socket } from "./services/socket";
 import { api } from "./services/api";
 import { useTelemetryStore } from "./stores/useTelemetryStore";
 import styles from "./App.module.css";
 
 export function App() {
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const updateTelemetry = useTelemetryStore((state) => state.updateTelemetry);
   const packId = useTelemetryStore((state) => state.packId);
 
@@ -65,19 +67,28 @@ export function App() {
 
   return (
     <div className={styles.appContainer}>
-      <Header />
-      <PackSummary />
-      <main className={styles.mainContent}>
-        <PackGrid />
-      </main>
-      <CellTooltip />
-      <CellDetailModal />
-      <CellReplacementWizard />
-      <AssemblyMapModal />
-      <CellGradesModal />
-      <MaintenanceHistoryModal />
-      <BMSFrameInspectorModal />
-      <AlertsDrawer />
+      <Header
+        analyticsOpen={analyticsOpen}
+        onOpenAnalytics={() => setAnalyticsOpen((open) => !open)}
+      />
+      {analyticsOpen ? (
+        <AnalyticsDashboard />
+      ) : (
+        <>
+          <PackSummary />
+          <main className={styles.mainContent}>
+            <PackGrid />
+          </main>
+          <CellTooltip />
+          <CellDetailModal />
+          <CellReplacementWizard />
+          <AssemblyMapModal />
+          <CellGradesModal />
+          <MaintenanceHistoryModal />
+          <BMSFrameInspectorModal />
+          <AlertsDrawer />
+        </>
+      )}
     </div>
   );
 }

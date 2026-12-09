@@ -1,2 +1,4 @@
 .neon
 node_modules/
+analytics/*.duckdb
+analytics/*.wal

@@ -39,6 +39,9 @@ circuitry, or safe charging procedures.
   Intelligence.
 - BMS status and recent-frame inspection.
 - CSV/JSON telemetry export.
+- Local telemetry analytics using DuckDB, with date filtering, cell observer
+  estimate trends, series-group balance, pack thermal analysis, and
+  gap-aware charge/discharge efficiency estimates.
 - CallMeBot/WhatsApp notifications for newly active anomalies. A pack-voltage
   alert instructs the operator to charge when voltage is **24.85 V or lower**.
   The alert is sent again only after voltage has recovered above the threshold
@@ -224,6 +227,24 @@ curl http://127.0.0.1:8000/telemetry/latest
 
 This endpoint returns HTTP `503` until telemetry is available (and, with the
 PostgreSQL backend selected, until a persisted snapshot is available).
+
+### Analyze logged telemetry
+
+The dashboard's **Analytics** view runs a local DuckDB ELT against
+`backend/telemetry_export.csv`. The first run loads the source into an ignored
+local DuckDB file at `backend/analytics/telemetry_analytics.duckdb`; later runs
+reuse that load while the CSV's size and modification time are unchanged. The
+source CSV is never rewritten.
+
+Choose optional **From** and **Through** dates (UTC; Through is inclusive), then
+select **Run ELT & Analyze**. Leaving both dates blank analyzes all available
+snapshots. The view shows pack and series-group trends, logged SOC/SOH
+estimates by cell position, thermal and resistance summaries, plus data-quality
+warnings and short interpretations. Efficiency is integrated from timestamped
+current/power samples, excludes intervals longer than 60 seconds, and is
+presented as a date-window estimate rather than a verified complete-cycle
+result. Cell voltage and temperature remain group/pack measurements where
+that is what the BMS export provides.
 
 ### Send raw telemetry from a bridge
 

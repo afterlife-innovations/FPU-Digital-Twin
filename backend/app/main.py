@@ -3,7 +3,7 @@ import socketio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import telemetry, pack, passport, alerts, bms
+from app.routers import telemetry, pack, passport, alerts, bms, analytics
 from app.routers.telemetry import register_sio
 from app.services.telemetry_store import telemetry_store
 
@@ -42,6 +42,7 @@ fastapi_app.include_router(pack.router)
 fastapi_app.include_router(passport.router)
 fastapi_app.include_router(alerts.router)
 fastapi_app.include_router(bms.router)
+fastapi_app.include_router(analytics.router)
 
 
 @fastapi_app.get("/")

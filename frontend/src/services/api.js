@@ -156,6 +156,21 @@ export const api = {
   },
 
   getAnomalies: () => request("/telemetry/anomalies"),
+  runTelemetryAnalytics: (filters) =>
+    request("/analytics/run", {
+      method: "POST",
+      body: JSON.stringify(filters),
+    }),
+  getCellAnalytics: (position, filters = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    const query = params.toString();
+    return request(
+      `/analytics/cell/${encodeURIComponent(position)}${query ? `?${query}` : ""}`
+    );
+  },
 
   exportTelemetryUrl: (format = "csv") => `${API_BASE}/telemetry/export?format=${format}`,
 

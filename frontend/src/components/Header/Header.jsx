@@ -3,7 +3,7 @@ import { useTelemetryStore } from "../../stores/useTelemetryStore";
 import { api } from "../../services/api";
 import styles from "./Header.module.css";
 
-export const Header = () => {
+export const Header = ({ onOpenAnalytics, analyticsOpen = false }) => {
   const connected = useTelemetryStore((state) => state.connected);
   const timestamp = useTelemetryStore((state) => state.timestamp);
   const packId = useTelemetryStore((state) => state.packId);
@@ -53,6 +53,13 @@ export const Header = () => {
           title="Export Pack Telemetry History as CSV"
         >
           CSV Export
+        </button>
+        <button
+          className={styles.themeBtn}
+          onClick={onOpenAnalytics}
+          title={analyticsOpen ? "Return to the live pack dashboard" : "Analyze logged telemetry"}
+        >
+          {analyticsOpen ? "Live Dashboard" : "Analytics"}
         </button>
 
         {/* Maintenance Log Button */}

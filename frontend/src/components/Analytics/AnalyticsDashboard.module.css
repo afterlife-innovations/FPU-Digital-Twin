@@ -1,0 +1,397 @@
+.page {
+  width: min(1500px, 100%);
+  margin: 0 auto;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pageHeading,
+.sectionHeading,
+.runSummary,
+.filterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.pageHeading h1 {
+  color: var(--text-primary);
+  font-size: 30px;
+  margin: 2px 0 4px;
+}
+
+.eyebrow {
+  color: #60a5fa;
+  font-family: var(--font-mono) !important;
+  font-size: 12px;
+  letter-spacing: 1.2px;
+}
+
+.intro,
+.sectionHeading p {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.sourceTag {
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  padding: 9px 14px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.filterBar,
+.runSummary,
+.metricCard,
+.chartCard,
+.qualityPanel,
+.emptyState,
+.loadingBanner,
+.errorBanner,
+.section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.filterBar {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding: 16px;
+}
+
+.filterBar label,
+.cellPicker {
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filterBar input,
+.cellPicker select {
+  min-width: 180px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  padding: 9px 10px;
+  color-scheme: dark;
+}
+
+[data-theme="light"] .filterBar input,
+[data-theme="light"] .cellPicker select {
+  color-scheme: light;
+}
+
+.runButton {
+  align-self: flex-end;
+  color: white;
+  background: #2563eb;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.runButton:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.filterHint {
+  align-self: flex-end;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding-bottom: 10px;
+}
+
+.emptyState,
+.loadingBanner,
+.errorBanner {
+  padding: 16px;
+  color: var(--text-secondary);
+}
+
+.errorBanner {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.loadingBanner {
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.runSummary {
+  padding: 15px 18px;
+  flex-wrap: wrap;
+}
+
+.runSummary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 180px;
+}
+
+.runSummary strong {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.runSummary span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.metricCard {
+  min-height: 170px;
+  padding: 17px;
+}
+
+.metricTitle {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+}
+
+.metricValue {
+  color: var(--text-primary);
+  margin: 8px 0 3px;
+  font-size: 29px;
+  font-weight: 800;
+}
+
+.metricValue span {
+  color: var(--text-muted);
+  margin-left: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.metricDetail {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.interpretation {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.section {
+  padding: 18px;
+}
+
+.sectionHeading {
+  margin-bottom: 14px;
+}
+
+.sectionHeading h2 {
+  color: var(--text-primary);
+  font-size: 19px;
+  margin-bottom: 3px;
+}
+
+.chartGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.chartCard {
+  min-width: 0;
+  padding: 14px;
+}
+
+.chartHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chartHeading h3 {
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.chartHeading span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  overflow: visible;
+}
+
+.axis {
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+
+.axisLabel {
+  fill: var(--text-muted);
+  font-size: 10px;
+}
+
+.chartDescription {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 3px;
+}
+
+.chartEmpty,
+.noCellData,
+.noWarnings {
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 28px 8px;
+}
+
+.cellPicker select {
+  min-width: 270px;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow: auto;
+  max-height: 420px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.cellTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.cellTable th,
+.cellTable td {
+  padding: 9px 11px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.cellTable th {
+  position: sticky;
+  top: 0;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  z-index: 1;
+}
+
+.cellTable td {
+  color: var(--text-muted);
+}
+
+.cellTable tbody tr {
+  cursor: pointer;
+}
+
+.cellTable tbody tr:hover,
+.selectedRow {
+  background: var(--bg-card-hover);
+}
+
+.qualityPanel {
+  padding: 18px;
+}
+
+.qualityStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.qualityStats span {
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 15px;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+.warningList {
+  list-style: disc;
+  padding-left: 20px;
+  color: #fbbf24;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.noWarnings {
+  padding: 0;
+}
+
+@media (max-width: 1000px) {
+  .metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding: 16px;
+  }
+
+  .pageHeading,
+  .sectionHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sourceTag {
+    white-space: normal;
+  }
+
+  .metricGrid,
+  .chartGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .filterBar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .filterBar input,
+  .cellPicker,
+  .cellPicker select,
+  .runButton {
+    width: 100%;
+  }
+
+  .filterHint {
+    align-self: flex-start;
+    padding-bottom: 0;
+  }
+}
