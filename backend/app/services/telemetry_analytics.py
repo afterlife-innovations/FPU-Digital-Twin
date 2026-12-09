@@ -1,3 +1,4 @@
+import csv
 import math
 import statistics
 import threading
@@ -18,6 +19,35 @@ TEMPERATURE_WARNING_C = 45.0
 IDLE_CURRENT_THRESHOLD_A = 0.2
 MAX_CHART_POINTS = 240
 ELT_VERSION = 2
+REQUIRED_CSV_COLUMNS = {
+    "Timestamp",
+    "Pack_ID",
+    "BMS_Protocol",
+    "Operating_Mode",
+    "Pack_Voltage_V",
+    "Pack_Current_A",
+    "Pack_Power_W",
+    "Delta_Time_s",
+    "Cumulative_Charge_Ah",
+    "Cumulative_Discharge_Ah",
+    "Cumulative_Charge_Wh",
+    "Cumulative_Discharge_Wh",
+    "Pack_Avg_Bank_Voltage_V",
+    "Pack_Min_Bank_Voltage_V",
+    "Pack_Max_Bank_Voltage_V",
+    "Pack_Voltage_Delta_mV",
+    "Pack_NTC_Temperature_C",
+    "Series_Bank_Voltage_V",
+    "Cell_Slot_Position",
+    "Cell_Series",
+    "Cell_Parallel",
+    "Battery_Code",
+    "Cell_SOC_Percent",
+    "Cell_SOH_Percent",
+    "Cell_Estimated_Capacity_Ah",
+    "Cell_Measured_Capacity_Ah",
+    "Cell_DCIR_mOhm",
+}
 
 _database_lock = threading.Lock()
 
@@ -38,6 +68,25 @@ def _number(value: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return result if math.isfinite(result) else None
+
+
+def _validate_csv_headers(csv_path: Path) -> None:
+    try:
+        with csv_path.open("r", newline="", encoding="utf-8-sig") as source:
+            headers = next(csv.reader(source), None)
+    except UnicodeDecodeError as exc:
+        raise ValueError("The telemetry CSV must use UTF-8 encoding.") from exc
+
+    if not headers:
+        raise ValueError("The telemetry CSV is empty or has no header row.")
+    if len(headers) != len(set(headers)):
+        raise ValueError("The telemetry CSV contains duplicate column names.")
+
+    missing = sorted(REQUIRED_CSV_COLUMNS.difference(headers))
+    if missing:
+        raise ValueError(
+            "The telemetry CSV is missing required columns: " + ", ".join(missing)
+        )
 
 
 def _date_bounds(
@@ -509,6 +558,7 @@ def run_telemetry_elt(
     database_path = Path(database_path).resolve()
     if not csv_path.is_file():
         raise FileNotFoundError(f"Telemetry CSV does not exist: {csv_path}")
+    _validate_csv_headers(csv_path)
     start, end_exclusive = _date_bounds(start_date, end_date)
     database_path.parent.mkdir(parents=True, exist_ok=True)
 

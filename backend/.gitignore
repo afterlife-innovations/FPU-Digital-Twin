@@ -2,3 +2,4 @@
 node_modules/
 analytics/*.duckdb
 analytics/*.wal
+analytics/uploads/

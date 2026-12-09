@@ -52,6 +52,12 @@
       }
     },
     {
+      "source": "/analytics/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
       "source": "/(.*)",
       "destination": {
         "service": "frontend"

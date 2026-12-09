@@ -7,9 +7,14 @@ const API_ORIGIN =
 async function request(url, options = {}) {
   let res;
   try {
+    const isFormData =
+      typeof FormData !== "undefined" && options.body instanceof FormData;
     res = await fetch(`${API_BASE}${url}`, {
-      headers: { "Content-Type": "application/json" },
       ...options,
+      headers: {
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
+        ...options.headers,
+      },
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -161,6 +166,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify(filters),
     }),
+  uploadTelemetryCsv: (file, filters) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    const query = params.toString();
+    return request(`/analytics/upload${query ? `?${query}` : ""}`, {
+      method: "POST",
+      body: formData,
+    });
+  },
   getCellAnalytics: (position, filters = {}) => {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {

@@ -119,6 +119,7 @@ function LineChart({ title, data, valueKey, color, unit, description }) {
 export function AnalyticsDashboard() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
   const [report, setReport] = useState(null);
   const [selectedPosition, setSelectedPosition] = useState("S1-P1");
   const [cellSeries, setCellSeries] = useState([]);
@@ -136,10 +137,13 @@ export function AnalyticsDashboard() {
     setLoading(true);
     setError("");
     try {
-      const result = await api.runTelemetryAnalytics({
+      const requestFilters = {
         ...filters(),
         selected_position: selectedPosition,
-      });
+      };
+      const result = selectedFile
+        ? await api.uploadTelemetryCsv(selectedFile, requestFilters)
+        : await api.runTelemetryAnalytics(requestFilters);
       setReport(result);
       setCellSeries(result.cell_estimates.selected_series || []);
     } catch (requestError) {
@@ -174,11 +178,13 @@ export function AnalyticsDashboard() {
           <p className={styles.eyebrow}>LOCAL DUCKDB ELT</p>
           <h1>Telemetry Analytics</h1>
           <p className={styles.intro}>
-            Analyze the backend telemetry export. The source CSV is preserved; the
-            selected date boundaries are interpreted in UTC.
+            Analyze the backend export or upload a fresh telemetry CSV. Uploaded
+            files are processed temporarily; date boundaries are interpreted in UTC.
           </p>
         </div>
-        <div className={styles.sourceTag}>Source: backend telemetry export</div>
+        <div className={styles.sourceTag}>
+          Source: {selectedFile ? selectedFile.name : "backend telemetry export"}
+        </div>
       </div>
 
       <form className={styles.filterBar} onSubmit={runAnalysis}>
@@ -200,26 +206,40 @@ export function AnalyticsDashboard() {
             onChange={(event) => setEndDate(event.target.value)}
           />
         </label>
+        <label className={styles.uploadField}>
+          Upload telemetry CSV (optional)
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+          />
+        </label>
         <button className={styles.runButton} type="submit" disabled={loading}>
-          {loading ? "Loading and analyzing…" : "Run ELT & Analyze"}
+          {loading
+            ? "Loading and analyzing…"
+            : selectedFile
+              ? "Upload & Analyze CSV"
+              : "Run ELT & Analyze"}
         </button>
         <span className={styles.filterHint}>
-          Leave dates blank to analyze all available telemetry.
+          Leave dates blank for all data. Uploads are limited to 200 MB and must
+          include the full telemetry columns (export all columns, not a partial query).
         </span>
       </form>
 
       {error && <div className={styles.errorBanner} role="alert">{error}</div>}
       {loading && (
         <div className={styles.loadingBanner} role="status">
-          Loading the CSV into DuckDB and preparing date-filtered metrics. This can
-          take a little while when the source has changed.
+          {selectedFile ? "Uploading the CSV and " : "Loading the CSV into "}
+          DuckDB and preparing date-filtered metrics. This can take a little while.
         </div>
       )}
 
       {!report && !loading && (
         <div className={styles.emptyState}>
-          Select an optional date range, then run the analysis. It loads the local
-          CSV into DuckDB and builds pack, series-group, and cell-estimate views.
+          Select an optional date range, optionally choose a full telemetry CSV,
+          then run the analysis. It builds pack, series-group, and cell-estimate
+          views in DuckDB.
         </div>
       )}
 

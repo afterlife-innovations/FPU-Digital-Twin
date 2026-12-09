@@ -76,6 +76,11 @@
   font-weight: 600;
 }
 
+.uploadField {
+  flex: 1 1 280px;
+  max-width: 430px;
+}
+
 .filterBar input,
 .cellPicker select {
   min-width: 180px;
@@ -85,6 +90,12 @@
   border-radius: 7px;
   padding: 9px 10px;
   color-scheme: dark;
+}
+
+.filterBar .uploadField input {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
 }
 
 [data-theme="light"] .filterBar input,

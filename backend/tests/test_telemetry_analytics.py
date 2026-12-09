@@ -2,8 +2,13 @@ import csv
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from app.routers.analytics import router as analytics_router
 from app.services.telemetry_analytics import run_telemetry_elt
 from app.services.telemetry_analytics import _apparent_pack_resistance
 from app.services.telemetry_logger import CSV_HEADERS
@@ -146,6 +151,16 @@ class TelemetryAnalyticsTests(unittest.TestCase):
                 database_path=self.database_path,
             )
 
+    def test_rejects_csv_missing_required_analytics_columns(self):
+        self.csv_path.write_text("Timestamp,Pack_ID\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "missing required columns"):
+            run_telemetry_elt(
+                pack_id="test-pack",
+                csv_path=self.csv_path,
+                database_path=self.database_path,
+            )
+
     def test_voltage_sag_estimates_apparent_pack_resistance(self):
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
         rows = [
@@ -197,6 +212,46 @@ class TelemetryAnalyticsTests(unittest.TestCase):
         self.assertTrue(
             any("maps to multiple battery codes" in warning for warning in report["quality"]["warnings"])
         )
+
+
+class AnalyticsUploadTests(unittest.TestCase):
+    def test_upload_analyzes_temporary_csv_and_cleans_it_up(self):
+        app = FastAPI()
+        app.include_router(analytics_router)
+        client = TestClient(app)
+        uploaded_path = None
+
+        async def analyze_file(function, **kwargs):
+            nonlocal uploaded_path
+            self.assertIs(function, run_telemetry_elt)
+            uploaded_path = kwargs["csv_path"]
+            self.assertEqual(uploaded_path.read_bytes(), b"uploaded telemetry")
+            return {"source": {}}
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch(
+                "app.routers.analytics.UPLOAD_DIRECTORY", Path(temp_dir)
+            ), patch(
+                "app.routers.analytics.run_in_threadpool",
+                new_callable=AsyncMock,
+                side_effect=analyze_file,
+            ):
+                response = client.post(
+                    "/analytics/upload",
+                    params={"selected_position": "S2-P3"},
+                    files={
+                        "file": (
+                            "fresh-export.csv",
+                            BytesIO(b"uploaded telemetry"),
+                            "text/csv",
+                        )
+                    },
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["source"]["file_name"], "fresh-export.csv")
+        self.assertIsNotNone(uploaded_path)
+        self.assertFalse(uploaded_path.exists())
 
 
 if __name__ == "__main__":
