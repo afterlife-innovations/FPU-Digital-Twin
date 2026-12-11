@@ -231,6 +231,37 @@ class AnalyticsUploadTests(unittest.TestCase):
 
         self.assertTrue(token.startswith("vercel_blob_client_teststore_"))
 
+    def test_blob_upload_token_uses_the_same_foldered_pathname(self):
+        app = FastAPI()
+        app.include_router(analytics_router)
+        client = TestClient(app)
+
+        with patch.dict(
+            "os.environ",
+            {
+                "BLOB_READ_WRITE_TOKEN":
+                    "vercel_blob_rw_teststore_0123456789abcdef",
+            },
+            clear=False,
+        ):
+            response = client.post(
+                "/analytics/blob/upload-token",
+                json={
+                    "type": "blob.generate-client-token",
+                    "payload": {
+                        "pathname": "telemetry-uploads/Pilot_Telemetry_Export.csv",
+                        "multipart": True,
+                    },
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            response.json()["clientToken"].startswith(
+                "vercel_blob_client_teststore_"
+            )
+        )
+
     def test_upload_analyzes_temporary_csv_and_cleans_it_up(self):
         app = FastAPI()
         app.include_router(analytics_router)

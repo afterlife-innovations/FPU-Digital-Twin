@@ -119,7 +119,7 @@ async def get_blob_upload_token(request: BlobUploadTokenRequest):
     if not filename or ".." in Path(filename).parts:
         raise HTTPException(status_code=422, detail="Invalid telemetry CSV filename.")
 
-    safe_pathname = f"telemetry-uploads/{filename}"
+    safe_pathname = pathname if pathname.startswith("telemetry-uploads/") else f"telemetry-uploads/{filename}"
     client_token = _generate_vercel_blob_client_token(safe_pathname)
     return {
         "type": "blob.generate-client-token",

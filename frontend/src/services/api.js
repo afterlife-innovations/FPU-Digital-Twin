@@ -191,7 +191,9 @@ export const api = {
     });
   },
   uploadTelemetryCsvToBlob: async (file, filters) => {
-    const blob = await upload(file.name, file, {
+    const safeFilename = file.name.replace(/[\\/:*?"<>|]/g, "_");
+    const blobPathname = `telemetry-uploads/${safeFilename}`;
+    const blob = await upload(blobPathname, file, {
       access: "private",
       handleUploadUrl: `${API_BASE}/analytics/blob/upload-token`,
       multipart: true,
