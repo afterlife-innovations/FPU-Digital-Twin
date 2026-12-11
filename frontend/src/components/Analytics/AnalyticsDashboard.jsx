@@ -210,7 +210,7 @@ export function AnalyticsDashboard() {
           Upload telemetry CSV (optional)
           <input
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.gz,.zip,text/csv,application/gzip,application/zip"
             onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
           />
         </label>
@@ -223,7 +223,8 @@ export function AnalyticsDashboard() {
         </button>
         <span className={styles.filterHint}>
           Leave dates blank for all data. CSVs upload directly to private Vercel
-          Blob storage and must include the full telemetry columns.
+          Blob storage. .csv, .gz, and .zip files are accepted; exports must
+          include the full telemetry columns.
         </span>
       </form>
 

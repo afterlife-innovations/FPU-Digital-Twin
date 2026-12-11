@@ -1,10 +1,12 @@
 import logging
 import base64
+import gzip
 import hashlib
 import hmac
 import json
 import os
 import tempfile
+import zipfile
 from urllib.parse import urlparse
 from datetime import date
 from pathlib import Path
@@ -23,6 +25,8 @@ logger = logging.getLogger(__name__)
 UPLOAD_DIRECTORY = Path(__file__).resolve().parents[2] / "analytics" / "uploads"
 MAX_UPLOAD_BYTES = 400 * 1024 * 1024
 MAX_BLOB_UPLOAD_BYTES = 400 * 1024 * 1024
+MAX_EXTRACTED_CSV_BYTES = 400 * 1024 * 1024
+SUPPORTED_UPLOAD_SUFFIXES = (".csv", ".gz", ".zip")
 
 
 class BlobUploadTokenRequest(BaseModel):
@@ -37,6 +41,89 @@ class BlobAnalyticsRequest(BaseModel):
     end_date: Optional[date] = None
     pack_id: Optional[str] = None
     selected_position: str = Field(default="S1-P1", pattern=r"^S[1-8]-P([1-9]|1[01])$")
+
+
+def _safe_uploaded_filename(filename: str) -> str:
+    filename = (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+    if not filename or ".." in Path(filename).parts:
+        raise HTTPException(status_code=422, detail="Invalid telemetry upload filename.")
+    if not filename.lower().endswith(SUPPORTED_UPLOAD_SUFFIXES):
+        raise HTTPException(
+            status_code=415,
+            detail="Upload a .csv, .gz, or .zip telemetry export.",
+        )
+    return filename
+
+
+def _prepare_csv_from_upload(upload_path: Path, temp_directory: Path) -> Path:
+    """Convert a CSV, gzip, or zip upload into one validated temporary CSV."""
+    suffix = upload_path.suffix.lower()
+    if suffix == ".csv":
+        return upload_path
+
+    if suffix == ".gz":
+        csv_path = temp_directory / "telemetry.csv"
+        extracted_size = 0
+        with gzip.open(upload_path, "rb") as source, csv_path.open("wb") as target:
+            while True:
+                chunk = source.read(1024 * 1024)
+                if not chunk:
+                    break
+                extracted_size += len(chunk)
+                if extracted_size > MAX_EXTRACTED_CSV_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="The extracted telemetry CSV exceeds 400 MB.",
+                    )
+                target.write(chunk)
+        if csv_path.stat().st_size == 0:
+            raise HTTPException(status_code=422, detail="The extracted CSV is empty.")
+        return csv_path
+
+    csv_candidates = []
+    with zipfile.ZipFile(upload_path, "r") as archive:
+        for member in archive.infolist():
+            member_name = member.filename.replace("\\", "/")
+            if member.is_dir() or not member_name.lower().endswith(".csv"):
+                continue
+            if member_name.startswith("/") or ".." in Path(member_name).parts:
+                raise HTTPException(status_code=422, detail="The ZIP contains an unsafe CSV path.")
+            if member.flag_bits & 0x1:
+                raise HTTPException(status_code=422, detail="Encrypted ZIP entries are not supported.")
+            csv_candidates.append(member)
+
+        if not csv_candidates:
+            raise HTTPException(status_code=422, detail="The ZIP archive contains no CSV file.")
+        if len(csv_candidates) > 1:
+            raise HTTPException(
+                status_code=422,
+                detail="The ZIP archive must contain exactly one CSV file.",
+            )
+
+        member = csv_candidates[0]
+        if member.file_size > MAX_EXTRACTED_CSV_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="The extracted telemetry CSV exceeds 400 MB.",
+            )
+        csv_path = temp_directory / "telemetry.csv"
+        with archive.open(member, "r") as source, csv_path.open("wb") as target:
+            extracted_size = 0
+            while True:
+                chunk = source.read(1024 * 1024)
+                if not chunk:
+                    break
+                extracted_size += len(chunk)
+                if extracted_size > MAX_EXTRACTED_CSV_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="The extracted telemetry CSV exceeds 400 MB.",
+                    )
+                target.write(chunk)
+
+    if csv_path.stat().st_size == 0:
+        raise HTTPException(status_code=422, detail="The extracted CSV is empty.")
+    return csv_path
 
 
 class AnalyticsRequest(BaseModel):
@@ -86,7 +173,14 @@ def _generate_vercel_blob_client_token(pathname: str) -> str:
 
     payload = {
         "pathname": pathname,
-        "allowedContentTypes": ["text/csv", "application/csv"],
+        "allowedContentTypes": [
+            "text/csv",
+            "application/csv",
+            "application/gzip",
+            "application/x-gzip",
+            "application/zip",
+            "application/x-zip-compressed",
+        ],
         "maximumSizeInBytes": MAX_BLOB_UPLOAD_BYTES,
         "addRandomSuffix": True,
         "validUntil": int(__import__("time").time() * 1000) + 60 * 60 * 1000,
@@ -114,10 +208,7 @@ async def get_blob_upload_token(request: BlobUploadTokenRequest):
     payload = request.payload
     pathname = str(payload.get("pathname") or "").replace("\\", "/").strip("/")
     filename = pathname.rsplit("/", 1)[-1]
-    if not filename.lower().endswith(".csv"):
-        raise HTTPException(status_code=415, detail="Upload a .csv telemetry export.")
-    if not filename or ".." in Path(filename).parts:
-        raise HTTPException(status_code=422, detail="Invalid telemetry CSV filename.")
+    filename = _safe_uploaded_filename(filename)
 
     safe_pathname = pathname if pathname.startswith("telemetry-uploads/") else f"telemetry-uploads/{filename}"
     client_token = _generate_vercel_blob_client_token(safe_pathname)
@@ -130,9 +221,7 @@ async def get_blob_upload_token(request: BlobUploadTokenRequest):
 @router.post("/blob/analyze")
 async def analyze_blob_csv(request: BlobAnalyticsRequest):
     """Download a private Vercel Blob to a temporary file and run DuckDB ELT."""
-    filename = (request.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
-    if not filename.lower().endswith(".csv"):
-        raise HTTPException(status_code=415, detail="Upload a .csv telemetry export.")
+    filename = _safe_uploaded_filename(request.filename)
 
     try:
         blob_url = request.blob_url
@@ -151,7 +240,7 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
     stage = "blob-download"
     try:
         temp_directory = tempfile.TemporaryDirectory(prefix="blob-elt-")
-        temp_path = Path(temp_directory.name) / "telemetry.csv"
+        temp_path = Path(temp_directory.name) / filename
         with temp_path.open("wb") as temporary_file:
             async with blob.stream_blob(blob_url, access="private") as download:
                 size = 0
@@ -166,6 +255,12 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
 
         if temp_path.stat().st_size == 0:
             raise HTTPException(status_code=422, detail="The uploaded Blob CSV is empty.")
+
+        stage = "archive-extraction"
+        temp_path = _prepare_csv_from_upload(
+            temp_path,
+            Path(temp_directory.name),
+        )
 
         stage = "duckdb-elt"
         result = await run_in_threadpool(
@@ -184,6 +279,12 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
     except ValueError as exc:
         logger.exception("Vercel Blob telemetry ELT validation failed")
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (gzip.BadGzipFile, zipfile.BadZipFile, EOFError) as exc:
+        logger.exception("Vercel Blob telemetry archive extraction failed")
+        raise HTTPException(
+            status_code=422,
+            detail="The uploaded archive is invalid or corrupt.",
+        ) from exc
     except OSError as exc:
         logger.exception("Vercel Blob telemetry %s storage failure", stage)
         if stage == "blob-download":
@@ -215,18 +316,13 @@ async def upload_analytics_csv(
     selected_position: str = Query("S1-P1", pattern=r"^S[1-8]-P([1-9]|1[01])$"),
 ):
     """Analyze an uploaded telemetry CSV and remove the temporary source file."""
-    filename = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
-    if not filename.lower().endswith(".csv"):
-        await file.close()
-        raise HTTPException(status_code=415, detail="Upload a .csv telemetry export.")
-
+    filename = _safe_uploaded_filename(file.filename or "")
     temp_path = None
+    temp_directory = None
     try:
-        UPLOAD_DIRECTORY.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(
-            mode="wb", suffix=".csv", prefix="upload-", dir=UPLOAD_DIRECTORY, delete=False
-        ) as temporary_file:
-            temp_path = Path(temporary_file.name)
+        temp_directory = tempfile.TemporaryDirectory(prefix="direct-elt-")
+        temp_path = Path(temp_directory.name) / filename
+        with temp_path.open("wb") as temporary_file:
             size = 0
             while True:
                 chunk = await file.read(1024 * 1024)
@@ -243,6 +339,10 @@ async def upload_analytics_csv(
         if size == 0:
             raise HTTPException(status_code=422, detail="The uploaded CSV is empty.")
 
+        temp_path = _prepare_csv_from_upload(
+            temp_path,
+            Path(temp_directory.name),
+        )
         result = await run_in_threadpool(
             run_telemetry_elt,
             start_date=start_date,
@@ -250,6 +350,7 @@ async def upload_analytics_csv(
             pack_id=pack_id or settings.pack_id,
             selected_position=selected_position,
             csv_path=temp_path,
+            database_path=Path(temp_directory.name) / "telemetry_analytics.duckdb",
         )
         result["source"]["file_name"] = filename
         return result
@@ -257,6 +358,11 @@ async def upload_analytics_csv(
         raise
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (gzip.BadGzipFile, zipfile.BadZipFile, EOFError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="The uploaded archive is invalid or corrupt.",
+        ) from exc
     except Exception as exc:
         logger.exception("Uploaded telemetry ELT failed")
         raise HTTPException(
@@ -265,8 +371,8 @@ async def upload_analytics_csv(
         ) from exc
     finally:
         await file.close()
-        if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
+        if temp_directory is not None:
+            temp_directory.cleanup()
 
 
 @router.get("/cell/{position}")

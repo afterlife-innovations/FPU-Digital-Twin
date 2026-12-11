@@ -249,7 +249,9 @@ that is what the BMS export provides.
 To analyze a fresh export instead of the backend's local CSV, choose **Upload
 telemetry CSV** before running the analysis. Files are uploaded directly to a
 private Vercel Blob store, then downloaded temporarily by the backend for
-DuckDB ELT processing and deleted after analysis. Export all columns from
+DuckDB ELT processing and deleted after analysis. CSV files, gzip files
+(`.gz`), and ZIP archives (`.zip`) are supported; a ZIP must contain exactly
+one CSV. Export all columns from
 `telemetry_export`; partial-column queries won't contain enough data for the
 analysis.
 

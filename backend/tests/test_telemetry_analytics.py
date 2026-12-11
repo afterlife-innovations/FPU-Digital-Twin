@@ -1,6 +1,8 @@
 import csv
+import gzip
 import tempfile
 import unittest
+import zipfile
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -10,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app.routers.analytics import router as analytics_router
 from app.routers.analytics import _generate_vercel_blob_client_token
+from app.routers.analytics import _prepare_csv_from_upload
 from app.services.telemetry_analytics import run_telemetry_elt
 from app.services.telemetry_analytics import _apparent_pack_resistance
 from app.services.telemetry_logger import CSV_HEADERS
@@ -216,6 +219,33 @@ class TelemetryAnalyticsTests(unittest.TestCase):
 
 
 class AnalyticsUploadTests(unittest.TestCase):
+    def test_gzip_upload_is_decompressed_to_csv(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            archive_path = root / "telemetry.gz"
+            with gzip.open(archive_path, "wb") as archive:
+                archive.write(b"Timestamp,Pack_ID\n2026-01-01,test-pack\n")
+
+            csv_path = _prepare_csv_from_upload(archive_path, root)
+
+            self.assertEqual(csv_path.name, "telemetry.csv")
+            self.assertIn("test-pack", csv_path.read_text(encoding="utf-8"))
+
+    def test_zip_upload_extracts_single_csv(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            archive_path = root / "telemetry.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr(
+                    "exports/telemetry.csv",
+                    "Timestamp,Pack_ID\n2026-01-01,test-pack\n",
+                )
+
+            csv_path = _prepare_csv_from_upload(archive_path, root)
+
+            self.assertEqual(csv_path.name, "telemetry.csv")
+            self.assertIn("test-pack", csv_path.read_text(encoding="utf-8"))
+
     def test_generates_vercel_blob_client_token(self):
         with patch.dict(
             "os.environ",
