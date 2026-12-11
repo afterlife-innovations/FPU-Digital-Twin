@@ -1,4 +1,5 @@
 import { API_BASE } from "./apiBase";
+import { upload } from "@vercel/blob/client";
 
 const API_ORIGIN =
   API_BASE ||
@@ -33,6 +34,16 @@ async function request(url, options = {}) {
 
   if (!res.ok) {
     let errorMsg = "API Request Failed";
+    if (
+      res.status === 413 &&
+      (responseText.includes("FUNCTION_PAYLOAD_TOO_LARGE") ||
+        responseText.includes("Request Entity Too Large"))
+    ) {
+      errorMsg =
+        "The hosting platform rejected this upload before analysis. " +
+        "Split the CSV into smaller date ranges or use a hosting/transfer method " +
+        "that supports direct large-file uploads.";
+    }
     const detail = responseData?.detail;
     if (typeof detail === "string") {
       errorMsg = detail;
@@ -177,6 +188,22 @@ export const api = {
     return request(`/analytics/upload${query ? `?${query}` : ""}`, {
       method: "POST",
       body: formData,
+    });
+  },
+  uploadTelemetryCsvToBlob: async (file, filters) => {
+    const blob = await upload(file.name, file, {
+      access: "private",
+      handleUploadUrl: `${API_BASE}/analytics/blob/upload-token`,
+      multipart: true,
+    });
+
+    return request("/analytics/blob/analyze", {
+      method: "POST",
+      body: JSON.stringify({
+        blob_url: blob.url,
+        filename: file.name,
+        ...filters,
+      }),
     });
   },
   getCellAnalytics: (position, filters = {}) => {

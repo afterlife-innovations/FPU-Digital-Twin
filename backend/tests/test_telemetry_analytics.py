@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app.routers.analytics import router as analytics_router
+from app.routers.analytics import _generate_vercel_blob_client_token
 from app.services.telemetry_analytics import run_telemetry_elt
 from app.services.telemetry_analytics import _apparent_pack_resistance
 from app.services.telemetry_logger import CSV_HEADERS
@@ -215,6 +216,21 @@ class TelemetryAnalyticsTests(unittest.TestCase):
 
 
 class AnalyticsUploadTests(unittest.TestCase):
+    def test_generates_vercel_blob_client_token(self):
+        with patch.dict(
+            "os.environ",
+            {
+                "BLOB_READ_WRITE_TOKEN":
+                    "vercel_blob_rw_teststore_0123456789abcdef",
+            },
+            clear=False,
+        ):
+            token = _generate_vercel_blob_client_token(
+                "telemetry-uploads/telemetry.csv"
+            )
+
+        self.assertTrue(token.startswith("vercel_blob_client_teststore_"))
+
     def test_upload_analyzes_temporary_csv_and_cleans_it_up(self):
         app = FastAPI()
         app.include_router(analytics_router)

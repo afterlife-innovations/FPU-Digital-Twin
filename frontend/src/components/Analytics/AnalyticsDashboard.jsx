@@ -142,7 +142,7 @@ export function AnalyticsDashboard() {
         selected_position: selectedPosition,
       };
       const result = selectedFile
-        ? await api.uploadTelemetryCsv(selectedFile, requestFilters)
+        ? await api.uploadTelemetryCsvToBlob(selectedFile, requestFilters)
         : await api.runTelemetryAnalytics(requestFilters);
       setReport(result);
       setCellSeries(result.cell_estimates.selected_series || []);
@@ -222,8 +222,8 @@ export function AnalyticsDashboard() {
               : "Run ELT & Analyze"}
         </button>
         <span className={styles.filterHint}>
-          Leave dates blank for all data. Uploads are limited to 400 MB and must
-          include the full telemetry columns (export all columns, not a partial query).
+          Leave dates blank for all data. CSVs upload directly to private Vercel
+          Blob storage and must include the full telemetry columns.
         </span>
       </form>
 
