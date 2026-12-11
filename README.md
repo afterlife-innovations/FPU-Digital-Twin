@@ -247,7 +247,7 @@ result. Cell voltage and temperature remain group/pack measurements where
 that is what the BMS export provides.
 
 To analyze a fresh export instead of the backend's local CSV, choose **Upload
-telemetry CSV** before running the analysis. Uploads are limited to 200 MB,
+telemetry CSV** before running the analysis. Uploads are limited to 400 MB,
 checked for the columns required by the ELT, processed temporarily, and removed
 from the backend after analysis. Export all columns from `telemetry_export`;
 partial-column queries won't contain enough data for the analysis.

@@ -222,7 +222,7 @@ export function AnalyticsDashboard() {
               : "Run ELT & Analyze"}
         </button>
         <span className={styles.filterHint}>
-          Leave dates blank for all data. Uploads are limited to 200 MB and must
+          Leave dates blank for all data. Uploads are limited to 400 MB and must
           include the full telemetry columns (export all columns, not a partial query).
         </span>
       </form>

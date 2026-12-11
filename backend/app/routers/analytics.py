@@ -14,7 +14,7 @@ from app.services.telemetry_analytics import read_cell_series, run_telemetry_elt
 router = APIRouter(prefix="/analytics", tags=["Telemetry Analytics"])
 logger = logging.getLogger(__name__)
 UPLOAD_DIRECTORY = Path(__file__).resolve().parents[2] / "analytics" / "uploads"
-MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+MAX_UPLOAD_BYTES = 400 * 1024 * 1024
 
 
 class AnalyticsRequest(BaseModel):
@@ -77,7 +77,7 @@ async def upload_analytics_csv(
                 if size > MAX_UPLOAD_BYTES:
                     raise HTTPException(
                         status_code=413,
-                        detail="CSV uploads are limited to 200 MB.",
+                        detail="CSV uploads are limited to 400 MB.",
                     )
                 temporary_file.write(chunk)
 
