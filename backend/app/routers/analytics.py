@@ -146,16 +146,13 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
     ):
         raise HTTPException(status_code=422, detail="Invalid Vercel Blob URL.")
 
+    temp_directory = None
     temp_path = None
     stage = "blob-download"
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="wb",
-            suffix=".csv",
-            prefix="blob-upload-",
-            delete=False,
-        ) as temporary_file:
-            temp_path = Path(temporary_file.name)
+        temp_directory = tempfile.TemporaryDirectory(prefix="blob-elt-")
+        temp_path = Path(temp_directory.name) / "telemetry.csv"
+        with temp_path.open("wb") as temporary_file:
             async with blob.stream_blob(blob_url, access="private") as download:
                 size = 0
                 async for chunk in download:
@@ -178,6 +175,7 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
             pack_id=request.pack_id or settings.pack_id,
             selected_position=request.selected_position,
             csv_path=temp_path,
+            database_path=Path(temp_directory.name) / "telemetry_analytics.duckdb",
         )
         result["source"]["file_name"] = filename
         return result
@@ -200,8 +198,8 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
             detail=f"Vercel Blob telemetry ELT failed ({type(exc).__name__}); check backend logs.",
         ) from exc
     finally:
-        if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
+        if temp_directory is not None:
+            temp_directory.cleanup()
         try:
             await blob.delete_blob(request.blob_url)
         except Exception:

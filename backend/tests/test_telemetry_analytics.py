@@ -262,6 +262,59 @@ class AnalyticsUploadTests(unittest.TestCase):
             )
         )
 
+    def test_blob_analysis_uses_a_dedicated_temp_duckdb(self):
+        app = FastAPI()
+        app.include_router(analytics_router)
+        client = TestClient(app)
+        observed_database_path = None
+
+        class DownloadContext:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            def __aiter__(self):
+                async def chunks():
+                    yield b"Timestamp,Pack_ID\n"
+
+                return chunks()
+
+        async def analyze_file(function, **kwargs):
+            nonlocal observed_database_path
+            observed_database_path = kwargs["database_path"]
+            self.assertEqual(kwargs["csv_path"].read_text(encoding="utf-8"), "Timestamp,Pack_ID\n")
+            return {"source": {"file_name": "telemetry.csv"}}
+
+        with patch(
+            "app.routers.analytics.blob.stream_blob",
+            return_value=DownloadContext(),
+        ), patch(
+            "app.routers.analytics.blob.delete_blob",
+            new_callable=AsyncMock,
+        ), patch(
+            "app.routers.analytics.run_in_threadpool",
+            new_callable=AsyncMock,
+            side_effect=analyze_file,
+        ):
+            response = client.post(
+                "/analytics/blob/analyze",
+                json={
+                    "blob_url":
+                        "https://store.private.blob.vercel-storage.com/telemetry.csv",
+                    "filename": "telemetry.csv",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNotNone(observed_database_path)
+        self.assertEqual(
+            observed_database_path.name,
+            "telemetry_analytics.duckdb",
+        )
+        self.assertFalse(observed_database_path.exists())
+
     def test_upload_analyzes_temporary_csv_and_cleans_it_up(self):
         app = FastAPI()
         app.include_router(analytics_router)
