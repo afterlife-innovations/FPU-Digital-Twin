@@ -147,13 +147,12 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
         raise HTTPException(status_code=422, detail="Invalid Vercel Blob URL.")
 
     temp_path = None
+    stage = "blob-download"
     try:
-        UPLOAD_DIRECTORY.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(
             mode="wb",
             suffix=".csv",
             prefix="blob-upload-",
-            dir=UPLOAD_DIRECTORY,
             delete=False,
         ) as temporary_file:
             temp_path = Path(temporary_file.name)
@@ -171,6 +170,7 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
         if temp_path.stat().st_size == 0:
             raise HTTPException(status_code=422, detail="The uploaded Blob CSV is empty.")
 
+        stage = "duckdb-elt"
         result = await run_in_threadpool(
             run_telemetry_elt,
             start_date=request.start_date,
@@ -183,6 +183,16 @@ async def analyze_blob_csv(request: BlobAnalyticsRequest):
         return result
     except HTTPException:
         raise
+    except ValueError as exc:
+        logger.exception("Vercel Blob telemetry ELT validation failed")
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OSError as exc:
+        logger.exception("Vercel Blob telemetry %s storage failure", stage)
+        if stage == "blob-download":
+            detail = "The server could not download the Blob or allocate temporary storage."
+        else:
+            detail = "The temporary CSV or DuckDB storage exhausted available server disk."
+        raise HTTPException(status_code=507, detail=detail) from exc
     except Exception as exc:
         logger.exception("Vercel Blob telemetry ELT failed")
         raise HTTPException(
