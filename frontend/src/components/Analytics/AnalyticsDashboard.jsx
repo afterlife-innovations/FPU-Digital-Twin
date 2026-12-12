@@ -306,11 +306,11 @@ export function AnalyticsDashboard() {
               interpretation={`${report.resistance.interpretation} ${report.resistance.apparent_pack_resistance_interpretation}`}
             />
             <MetricCard
-              title="Latest cell estimates"
-              value={`${formatValue(report.cell_estimates.median_soc_percent)} / ${formatValue(report.cell_estimates.median_soh_percent)}`}
-              unit="% median SOC / SOH"
+              title="Median depth of discharge"
+              value={formatValue(report.cell_estimates.median_dod_percent)}
+              unit="% DOD"
               detail={`${cells.length} cell positions in selected range`}
-              interpretation={report.cell_estimates.provenance}
+              interpretation={`${report.cell_estimates.dod_interpretation} ${report.cell_estimates.provenance}`}
             />
           </section>
 
@@ -391,6 +391,7 @@ export function AnalyticsDashboard() {
                 )}
                 <p>{report.cell_estimates.soc_interpretation}</p>
                 <p>{report.cell_estimates.soh_interpretation}</p>
+                <p>{report.cell_estimates.degradation_model_note}</p>
               </div>
               <label className={styles.cellPicker}>
                 Cell position

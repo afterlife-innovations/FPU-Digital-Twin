@@ -482,7 +482,13 @@ def _interpretation_text(
         f"Observed {charge_ah:.2f} Ah/{charge_wh:.2f} Wh charging and "
         f"{discharge_ah:.2f} Ah/{discharge_wh:.2f} Wh discharging; estimated CE is "
         f"{ce:.1f}% and RTE is {rte:.1f}% across {integrated_hours:.2f} hours of valid "
-        f"intervals.{caveat}"
+        f"intervals.{caveat} "
+        "CE below 100% indicates charge not fully returned as charge in this window, with "
+        "possible side reactions, rest/counter-electromotive effects, and coulomb counting "
+        "drift. RTE is generally proportional to charge retention and voltage efficiency: "
+        "higher internal resistance, high C-rate, or high temperature can increase IR loss "
+        "and reduce RTE. These signs are consistent with established battery-loss relationships "
+        "only when complete cycles, sign transitions, and gaps are adequately represented."
     )
 
 
@@ -540,9 +546,80 @@ def _cell_trend_interpretation(
     early, late, direction = _trend(values)
     if early is None:
         return f"Too few {label} estimates are available to establish a trend."
+    delta = late - early
     return (
-        f"Median estimated {label} {direction} from {early:.1f}% to {late:.1f}% "
-        "between the early and late parts of this range."
+        f"Median estimated {label} changed by {delta:+.1f} percentage points "
+        f"({early:.1f}% to {late:.1f}% across the selected range). "
+        + (
+            f"This inverse or direct {label}-time relationship cannot establish a causal "
+            "physical change because it is an observer estimate without controlled SOC or "
+            "capacity calibration."
+            if label == "SOH"
+            else f"The {label}-time relationship reflects charging/discharging activity "
+            "and observer calibration; it should be interpreted alongside pack current "
+            "and voltage, not as an independent cell measurement."
+        )
+    )
+
+
+def _soc_dod_interpretation(soc_values: list[float]) -> str:
+    if not soc_values:
+        return "No valid SOC estimates are available, so median DOD cannot be calculated."
+    median_soc = statistics.median(soc_values)
+    median_dod = 100.0 - median_soc
+    return (
+        f"Median depth of discharge is {median_dod:.1f}% (calculated as "
+        f"100% minus the median SOC of {median_soc:.1f}%). "
+        "DOD is directly associated with cycle-count lifetime sensitivity: deeper cycles "
+        "generally accelerate cycle degradation; shallow cycles, with lower average DOD, "
+        "usually provide more throughput before end-of-life, subject to temperature and C-rate."
+    )
+
+
+def _soh_change_interpretation(series: list[dict[str, Any]]) -> str:
+    observations = [
+        (row["timestamp"], row["soh_percent"])
+        for row in series
+        if row["timestamp"] and isinstance(row["soh_percent"], (int, float))
+        and math.isfinite(row["soh_percent"])
+    ]
+    if len(observations) < 2:
+        return "Too few SOH estimates are available to identify a genuine crest or trough."
+
+    largest_up = (0.0, None)
+    largest_down = (0.0, None)
+    for left, right in zip(observations, observations[1:]):
+        change = right[1] - left[1]
+        if change > largest_up[0]:
+            largest_up = (change, right[0])
+        if change < largest_down[0]:
+            largest_down = (change, right[0])
+
+    parts = []
+    if largest_up[0] >= 0.5:
+        parts.append(
+            f"the largest upward step was {largest_up[0]:.1f} percentage points "
+            f"at {largest_up[1] or 'an unknown timestamp'}"
+        )
+    if largest_down[0] <= -0.5:
+        parts.append(
+            f"the largest downward step was {abs(largest_down[0]):.1f} percentage points "
+            f"at {largest_down[1] or 'an unknown timestamp'}"
+        )
+
+    if not parts:
+        return (
+            "Estimated SOH varied without a material step; gradual SOH change is consistent "
+            "with capacity-residual updates, while no rapid physical degradation is implied "
+            "because no controlled aging test or direct capacity measurement is present."
+        )
+    return (
+        "Sudden SOH crests/troughs are most likely observer or capacity-estimation resets "
+        f"in this export: {'; '.join(parts)}. "
+        "A physical SOH decrease should normally be gradual and monotonic over equivalent "
+        "cycle and temperature stress. Rapid reversals are not characteristic of normal "
+        "lithium-ion aging and should not be interpreted as real regeneration; verify repeated "
+        "capacity measurements, SOC calibration, battery identity, and observer convergence."
     )
 
 
@@ -881,25 +958,37 @@ def run_telemetry_elt(
         balance_interpretation = "Insufficient series-group readings to establish a voltage-balance trend."
     else:
         balance_interpretation = (
-            f"Median group spread {spread_direction} from {spread_early:.1f} mV to "
-            f"{spread_late:.1f} mV between the early and late parts of this range. "
+            f"The observed median group spread {spread_direction} by "
+            f"{abs(spread_late - spread_early):.1f} mV, "
+            f"from {spread_early:.1f} mV to {spread_late:.1f} mV in this range. "
             f"Median spread was {statistics.median(load_spreads):.1f} mV under load and "
-            f"{statistics.median(rest_spreads):.1f} mV near rest."
+            f"{statistics.median(rest_spreads):.1f} mV near rest. "
+            "Voltage spread should be directly proportional to total current when series "
+            "groups have unequal resistance: stronger IR mismatch produces a larger loaded "
+            "spread, while SOC/capacity mismatch mainly persists near rest and near voltage "
+            "limits. This is consistent with standard series-group voltage-balance behavior."
             if load_spreads and rest_spreads
-            else f"Median group spread {spread_direction} from {spread_early:.1f} mV "
-            f"to {spread_late:.1f} mV across this range."
+            else (
+                f"The median group spread changed by {spread_late - spread_early:+.1f} mV "
+                f"({spread_early:.1f} mV to {spread_late:.1f} mV) across this range."
+            )
         )
     if temp_early is None:
         thermal_interpretation = "Insufficient valid temperature samples to establish a thermal trend."
     else:
         thermal_interpretation = (
-            f"Pack NTC median temperature {temp_direction} from {temp_early:.1f} C to "
+            f"The pack NTC median temperature {temp_direction} by "
+            f"{abs(temp_late - temp_early):.1f} C, from {temp_early:.1f} C to "
             f"{temp_late:.1f} C; maximum was {max(temps):.1f} C. "
             f"Estimated time at/above {TEMPERATURE_WARNING_C:.0f} C was "
             f"{time_above_warning_seconds / 60.0:.1f} minutes, excluding long gaps."
             + (
                 f" Median NTC temperature was {load_temp_median:.1f} C under load and "
                 f"{rest_temp_median:.1f} C near rest ({load_temp_rise:+.1f} C difference)."
+                " NTC temperature is expected to rise with absolute current and duration "
+                "through I-squared-R and polarization losses; a load-minus-rest rise is direct "
+                "thermal evidence of operating heat, while a persistent high rest temperature "
+                "suggests self-heating, environmental heat, or cooling limitation."
                 if load_temp_rise is not None
                 else " There were not enough load and rest readings to compare temperatures."
             )
@@ -918,20 +1007,41 @@ def run_telemetry_elt(
         )
     else:
         resistance_interpretation = (
-            f"Median recorded DCIR {dcir_direction} from {dcir_early:.2f} mOhm to "
-            f"{dcir_late:.2f} mOhm; {dynamic_dcir_cells} cell position(s) have changing "
-            "recorded values. The CSV does not identify whether these are direct measurements or estimates."
+            f"The median recorded DCIR changed by {dcir_late - dcir_early:+.2f} mOhm "
+            f"({dcir_early:.2f} mOhm to {dcir_late:.2f} mOhm) across the selected "
+            f"range; {dynamic_dcir_cells} cell position(s) have changing recorded values. "
+            "Temperature and SOC are inversely/correspondingly influential in standard DCIR "
+            "relationships: colder operation generally increases resistance, while an apparent "
+            "warm-load decrease can reflect temperature or pulse-method effects. "
+            "The CSV does not identify whether these values are direct measurements or estimates."
         )
     if apparent_early is not None:
+        apparent_median = statistics.median(apparent_resistance_values)
         apparent_resistance_interpretation = (
-            f"Apparent pack resistance {apparent_direction} from {apparent_early:.2f} mOhm "
-            f"to {apparent_late:.2f} mOhm across {len(apparent_resistance)} qualifying "
-            "discharge load steps. This is a pack-level voltage/current proxy, not cell DCIR."
+            f"The apparent pack resistance estimate {apparent_direction} by "
+            f"{abs(apparent_late - apparent_early):.2f} mOhm, from "
+            f"{apparent_early:.2f} mOhm to {apparent_late:.2f} mOhm across "
+            f"{len(apparent_resistance)} qualifying discharge load steps. "
+            f"The median is {apparent_median:.2f} mOhm. "
+            "It is computed from each adjacent 1-second pack snapshot as "
+            "R = 1000 x (V_right - V_left) / (I_right - I_left), retaining only "
+            "a negative discharge-current increase of at least 1 A. "
+            "The reported value is therefore a transient whole-pack voltage-sag proxy; "
+            "it is not the arithmetic average of 40-50 mOhm passport cell DCIR values. "
+            "The 8 series sections and 11 parallel branches make the pack resistance a "
+            "different equivalent quantity from a per-cell value. The parallel combination "
+            "reduces resistance within a series group, and eight groups add approximately "
+            "in series. A lower transient estimate can therefore occur because the method "
+            "captures the sampled immediate voltage sag, not a full pulse DCIR plateau, and "
+            "because BMS resolution, SOC, temperature, pulse duration, and contact/interconnect "
+            "state affect deltaV/deltaI."
         )
     elif apparent_resistance:
         apparent_resistance_interpretation = (
             f"{len(apparent_resistance)} qualifying discharge load step(s) were found, "
-            "but there are too few to establish a trend."
+            "but there are too few to establish a trend. "
+            "Each estimate is R = 1000 x deltaV/deltaI at the current step, so its "
+            "magnitude depends on both voltage sampling and transient polarization."
         )
     else:
         apparent_resistance_interpretation = (
@@ -1125,8 +1235,12 @@ def run_telemetry_elt(
         },
         "cell_estimates": {
             "latest": latest_cell_list,
-            "median_soc_percent": statistics.median(cell_soc_values) if cell_soc_values else None,
-            "median_soh_percent": statistics.median(cell_soh_values) if cell_soh_values else None,
+            "median_dod_percent": (
+                100.0 - statistics.median(cell_soc_values)
+                if cell_soc_values
+                else None
+            ),
+            "dod_interpretation": _soc_dod_interpretation(cell_soc_values),
             "selected_position": selected_position,
             "selected_battery_codes": selected_cell_codes,
             "selected_series": selected_cell,
@@ -1140,6 +1254,14 @@ def run_telemetry_elt(
                 "This position maps to multiple battery codes in the selected range; narrow the dates before interpreting one cell's SOH trend."
                 if len(selected_cell_codes) > 1
                 else _cell_trend_interpretation(selected_cell, "soh_percent", "SOH")
+            )
+            + " "
+            + _soh_change_interpretation(selected_cell),
+            "degradation_model_note": (
+                "A lifetime-throughput estimate requires a degradation model that combines "
+                "equivalent full cycles or Ah throughput, DOD, C-rate, temperature exposure, "
+                "calendar age, and end-of-life SOH/capacity threshold. Current telemetry can "
+                "support model inputs, but it does not by itself establish remaining lifetime."
             ),
         },
         "charts": {

@@ -100,6 +100,8 @@ class TelemetryAnalyticsTests(unittest.TestCase):
         self.assertAlmostEqual(report["efficiency"]["round_trip_efficiency_pct"], 100.0)
         self.assertEqual(report["cell_estimates"]["selected_position"], "S2-P3")
         self.assertEqual(len(report["cell_estimates"]["selected_series"]), 4)
+        self.assertIn("median_dod_percent", report["cell_estimates"])
+        self.assertIn("degradation model", report["cell_estimates"]["degradation_model_note"].lower())
         self.assertEqual(report["resistance"]["cells_with_changing_dcir"], 0)
 
         cached_report = run_telemetry_elt(

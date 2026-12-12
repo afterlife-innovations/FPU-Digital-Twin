@@ -238,7 +238,7 @@ source CSV is never rewritten.
 
 Choose optional **From** and **Through** dates (UTC; Through is inclusive), then
 select **Run ELT & Analyze**. Leaving both dates blank analyzes all available
-snapshots. The view shows pack and series-group trends, logged SOC/SOH
+snapshots. The view shows pack and series-group trends, median DOD, logged SOC/SOH
 estimates by cell position, thermal and resistance summaries, plus data-quality
 warnings and short interpretations. Efficiency is integrated from timestamped
 current/power samples, excludes intervals longer than 60 seconds, and is
