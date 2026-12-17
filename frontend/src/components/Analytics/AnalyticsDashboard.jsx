@@ -127,6 +127,28 @@ export function AnalyticsDashboard() {
   const [cellLoading, setCellLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const exportAnalyticsPdf = () => {
+    if (!report) return;
+
+    const previousTitle = document.title;
+    const sourceName = (report.source.file_name || "telemetry")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-z0-9_-]+/gi, "-")
+      .replace(/^-+|-+$/g, "");
+    const rangeName =
+      startDate || endDate
+        ? `${startDate || "all"}-to-${endDate || "all"}`
+        : "all-dates";
+    document.title = `${sourceName || "telemetry"}-analytics-${rangeName}-UTC`;
+
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", restoreTitle);
+    };
+    window.addEventListener("afterprint", restoreTitle, { once: true });
+    window.print();
+  };
+
   const filters = () => ({
     start_date: startDate || null,
     end_date: endDate || null,
@@ -182,8 +204,19 @@ export function AnalyticsDashboard() {
             files are processed temporarily; date boundaries are interpreted in UTC.
           </p>
         </div>
-        <div className={styles.sourceTag}>
-          Source: {selectedFile ? selectedFile.name : "backend telemetry export"}
+        <div className={styles.pageActions}>
+          <div className={styles.sourceTag}>
+            Source: {selectedFile ? selectedFile.name : "backend telemetry export"}
+          </div>
+          {report && (
+            <button
+              type="button"
+              className={styles.exportButton}
+              onClick={exportAnalyticsPdf}
+            >
+              Export PDF
+            </button>
+          )}
         </div>
       </div>
 
@@ -246,6 +279,16 @@ export function AnalyticsDashboard() {
 
       {report && (
         <>
+          <section className={styles.printReportHeader}>
+            <h2>Telemetry Analytics Report</h2>
+            <p>
+              Source: {report.source.file_name}
+              {" · "}Selected: {formatTimestamp(report.source.selected_from)}
+              {" — "}{formatTimestamp(report.source.selected_through)}
+              {" · "}UTC
+            </p>
+            <p>Generated: {formatTimestamp(new Date().toISOString())}</p>
+          </section>
           <section className={styles.runSummary}>
             <div>
               <strong>{report.source.file_name}</strong>

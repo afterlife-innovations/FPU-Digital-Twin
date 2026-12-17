@@ -46,6 +46,29 @@
   font-size: 13px;
 }
 
+.pageActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.exportButton {
+  color: white;
+  background: #2563eb;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.printReportHeader {
+  display: none;
+}
+
 .filterBar,
 .runSummary,
 .metricCard,
@@ -404,5 +427,132 @@
   .filterHint {
     align-self: flex-start;
     padding-bottom: 0;
+  }
+}
+
+@media print {
+  :global(header),
+  :global(.alerts-drawer),
+  :global(.modal),
+  :global([role="dialog"]) {
+    display: none !important;
+  }
+
+  :root {
+    color-scheme: light;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: white !important;
+    color: #111827 !important;
+  }
+
+  .page {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+  }
+
+  .pageHeading,
+  .filterBar,
+  .pageActions,
+  .exportButton,
+  .sourceTag,
+  .loadingBanner,
+  .errorBanner,
+  .emptyState,
+  .cellPicker,
+  .filterHint {
+    display: none !important;
+  }
+
+  .printReportHeader {
+    display: block;
+    border-bottom: 2px solid #1f2937;
+    padding-bottom: 8px;
+  }
+
+  .printReportHeader h2 {
+    color: #111827;
+    margin: 0 0 5px;
+  }
+
+  .printReportHeader p {
+    color: #4b5563;
+    font-size: 10pt;
+    margin: 2px 0;
+  }
+
+  .runSummary,
+  .metricCard,
+  .chartCard,
+  .qualityPanel,
+  .section {
+    background: white !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chartGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .chartCard {
+    break-inside: avoid;
+  }
+
+  .chart {
+    max-height: 210px;
+  }
+
+  .section,
+  .qualityPanel,
+  .runSummary {
+    break-inside: avoid;
+  }
+
+  .tableWrap {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .cellTable th {
+    position: static;
+  }
+
+  .metricTitle,
+  .metricValue,
+  .sectionHeading h2,
+  .chartHeading h3,
+  .runSummary strong {
+    color: #111827 !important;
+  }
+
+  .metricDetail,
+  .interpretation,
+  .sectionHeading p,
+  .chartDescription,
+  .runSummary span,
+  .chartHeading span,
+  .axisLabel,
+  .cellTable td,
+  .cellTable th {
+    color: #374151 !important;
+  }
+
+  .axis {
+    stroke: #9ca3af;
   }
 }
