@@ -454,14 +454,84 @@ export const CellGradesModal = () => {
   const exportSelectedPdf = () => {
     if (!selectedCells.length) return;
 
-    const previousTitle = document.title;
-    document.title = `Cell-Grades-Selected-${selectedCells.length}-${new Date().toISOString().slice(0, 10)}`;
-    const restoreTitle = () => {
-      document.title = previousTitle;
-      window.removeEventListener("afterprint", restoreTitle);
+    const escapeHtml = (value) =>
+      String(value ?? "—")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const formatValue = (value) => (value === null || value === undefined || value === "" ? "—" : String(value));
+    const rows = selectedCells.map((cell) => `
+      <tr>
+        <td>${escapeHtml(cell.current_grade)}</td>
+        <td>${escapeHtml(cell.battery_code)}</td>
+        <td>${escapeHtml(cell.legacy_cell_id)}</td>
+        <td>${escapeHtml(cell.manufacturer)}</td>
+        <td>${escapeHtml(cell.brand)}</td>
+        <td>${escapeHtml(cell.chemistry)}</td>
+        <td>${escapeHtml(formatValue(cell.nominal_capacity_ah))}</td>
+        <td>${escapeHtml(getMeasuredCapacity(cell))}</td>
+        <td>${escapeHtml(formatValue(cell.dcir_mohm))}</td>
+        <td>${escapeHtml(formatValue(cell.intake_ocv_v))}</td>
+        <td>${escapeHtml(formatValue(cell.soh_percent))}</td>
+        <td>${escapeHtml(cell.current_state)}</td>
+      </tr>
+    `).join("");
+
+    const printFrame = document.createElement("iframe");
+    printFrame.title = "Selected Cell Grades PDF";
+    printFrame.style.position = "fixed";
+    printFrame.style.width = "0";
+    printFrame.style.height = "0";
+    printFrame.style.border = "0";
+    printFrame.style.visibility = "hidden";
+    document.body.appendChild(printFrame);
+
+    const frameDocument = printFrame.contentDocument;
+    frameDocument.open();
+    frameDocument.write(`<!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <title>Cell-Grades-Selected-${selectedCells.length}-${new Date().toISOString().slice(0, 10)}</title>
+          <style>
+            @page { size: landscape; margin: 10mm; }
+            body { margin: 0; color: #111827; font-family: Arial, sans-serif; }
+            h1 { font-size: 16pt; margin: 0 0 5px; }
+            p { font-size: 9pt; margin: 0 0 10px; }
+            table { width: 100%; border-collapse: collapse; font-size: 8pt; table-layout: fixed; }
+            th, td { border: 1px solid #9ca3af; padding: 5px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+            th { background: #e5e7eb; font-weight: 700; }
+            tr { break-inside: avoid; }
+          </style>
+        </head>
+        <body>
+          <h1>AFTERLIFE INTELLIGENCE — SELECTED CELL GRADES</h1>
+          <p>${selectedCells.length} selected ${selectedCells.length === 1 ? "cell" : "cells"} · Generated ${escapeHtml(new Date().toLocaleString())}</p>
+          <table>
+            <thead><tr>
+              <th>Grade</th><th>Battery code</th><th>Legacy ID</th>
+              <th>Manufacturer</th><th>Brand</th><th>Chemistry</th>
+              <th>Nominal Ah</th><th>Measured Ah</th><th>DCIR mΩ</th>
+              <th>Intake OCV V</th><th>SOH %</th><th>Status</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </body>
+      </html>`);
+    frameDocument.close();
+
+    const printAndCleanUp = () => {
+      printFrame.contentWindow.focus();
+      printFrame.contentWindow.print();
+      window.setTimeout(() => printFrame.remove(), 1000);
     };
-    window.addEventListener("afterprint", restoreTitle, { once: true });
-    window.print();
+    if (printFrame.contentDocument.readyState === "complete") {
+      printAndCleanUp();
+    } else {
+      printFrame.onload = printAndCleanUp;
+    }
   };
 
   // -------------------------------------------------------------------
