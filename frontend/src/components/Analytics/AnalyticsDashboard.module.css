@@ -311,49 +311,6 @@
   min-width: 270px;
 }
 
-.tableWrap {
-  width: 100%;
-  overflow: auto;
-  max-height: 420px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-}
-
-.cellTable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.cellTable th,
-.cellTable td {
-  padding: 9px 11px;
-  text-align: left;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.cellTable th {
-  position: sticky;
-  top: 0;
-  color: var(--text-secondary);
-  background: var(--bg-secondary);
-  z-index: 1;
-}
-
-.cellTable td {
-  color: var(--text-muted);
-}
-
-.cellTable tbody tr {
-  cursor: pointer;
-}
-
-.cellTable tbody tr:hover,
-.selectedRow {
-  background: var(--bg-card-hover);
-}
-
 .qualityPanel {
   padding: 18px;
 }
@@ -523,15 +480,6 @@
     break-inside: avoid;
   }
 
-  .tableWrap {
-    max-height: none;
-    overflow: visible;
-  }
-
-  .cellTable th {
-    position: static;
-  }
-
   .metricTitle,
   .metricValue,
   .sectionHeading h2,
@@ -546,9 +494,7 @@
   .chartDescription,
   .runSummary span,
   .chartHeading span,
-  .axisLabel,
-  .cellTable td,
-  .cellTable th {
+  .axisLabel {
     color: #374151 !important;
   }
 

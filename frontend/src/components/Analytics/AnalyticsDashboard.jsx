@@ -490,47 +490,6 @@ export function AnalyticsDashboard() {
             )}
           </section>
 
-          <section className={styles.section}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2>Latest per-position estimates</h2>
-                <p>Latest available estimate in the selected date range.</p>
-              </div>
-            </div>
-            <div className={styles.tableWrap}>
-              <table className={styles.cellTable}>
-                <thead>
-                  <tr>
-                    <th>Position</th>
-                    <th>Battery code</th>
-                    <th>SOC estimate</th>
-                    <th>SOH estimate</th>
-                    <th>Capacity estimate</th>
-                    <th>Recorded DCIR</th>
-                    <th>As of</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cells.map((cell) => (
-                    <tr
-                      key={cell.position}
-                      className={cell.position === selectedPosition ? styles.selectedRow : ""}
-                      onClick={() => changePosition(cell.position)}
-                    >
-                      <td>{cell.position}</td>
-                      <td>{cell.battery_code || "—"}</td>
-                      <td>{formatValue(cell.soc_percent)}%</td>
-                      <td>{formatValue(cell.soh_percent)}%</td>
-                      <td>{formatValue(cell.estimated_capacity_ah, 3)} Ah</td>
-                      <td>{formatValue(cell.dcir_mohm, 2)} mΩ</td>
-                      <td>{formatTimestamp(cell.timestamp)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
           <section className={styles.qualityPanel}>
             <div className={styles.sectionHeading}>
               <div>
