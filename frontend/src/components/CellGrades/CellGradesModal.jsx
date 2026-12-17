@@ -204,6 +204,7 @@ export const CellGradesModal = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [pageSize, setPageSize] = useState(50);
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedBatteryCodes, setSelectedBatteryCodes] = useState(() => new Set());
 
   const resetFilters = () => {
     setSelectedGrade("ALL");
@@ -408,6 +409,60 @@ export const CellGradesModal = () => {
   }, [filteredCells, currentPage, pageSize]);
 
   const totalPages = Math.ceil(filteredCells.length / pageSize) || 1;
+
+  const selectedCells = useMemo(() => {
+    if (!data?.passports) return [];
+    const lookup = new Set(selectedBatteryCodes);
+    return data.passports
+      .filter((cell) => lookup.has(cell.battery_code))
+      .sort((a, b) => getLegacyNumeric(a.legacy_cell_id) - getLegacyNumeric(b.legacy_cell_id));
+  }, [data, selectedBatteryCodes]);
+
+  const toggleCellSelection = (batteryCode) => {
+    setSelectedBatteryCodes((current) => {
+      const next = new Set(current);
+      if (next.has(batteryCode)) next.delete(batteryCode);
+      else next.add(batteryCode);
+      return next;
+    });
+  };
+
+  const toggleCurrentPageSelection = () => {
+    setSelectedBatteryCodes((current) => {
+      const next = new Set(current);
+      const allPageSelected =
+        paginatedCells.length > 0 &&
+        paginatedCells.every((cell) => next.has(cell.battery_code));
+      paginatedCells.forEach((cell) => {
+        if (allPageSelected) next.delete(cell.battery_code);
+        else next.add(cell.battery_code);
+      });
+      return next;
+    });
+  };
+
+  const selectAllMatches = () => {
+    setSelectedBatteryCodes((current) => {
+      const next = new Set(current);
+      filteredCells.forEach((cell) => next.add(cell.battery_code));
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedBatteryCodes(new Set());
+
+  const exportSelectedPdf = () => {
+    if (!selectedCells.length) return;
+
+    const previousTitle = document.title;
+    document.title = `Cell-Grades-Selected-${selectedCells.length}-${new Date().toISOString().slice(0, 10)}`;
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", restoreTitle);
+    };
+    window.addEventListener("afterprint", restoreTitle, { once: true });
+    window.print();
+  };
 
   // -------------------------------------------------------------------
   // Measured-capacity statistics per grade (computed from the passports,
@@ -704,6 +759,27 @@ export const CellGradesModal = () => {
             </div>
 
             <div className={styles.toolbarRight}>
+              <button
+                className={styles.toolBtn}
+                onClick={selectAllMatches}
+                title="Select every matching filtered cell"
+                disabled={!filteredCells.length}
+              >
+                ✓ Select matches ({filteredCells.length})
+              </button>
+              {selectedBatteryCodes.size > 0 && (
+                <button className={styles.toolBtn} onClick={clearSelection} title="Clear selected cells">
+                  Clear ({selectedBatteryCodes.size})
+                </button>
+              )}
+              <button
+                className={styles.exportPdfBtn}
+                onClick={exportSelectedPdf}
+                disabled={!selectedCells.length}
+                title="Print selected cells and save them as PDF"
+              >
+                📄 Export selected PDF ({selectedCells.length})
+              </button>
               <button className={styles.toolBtn} onClick={handleCopyFilteredCodes} title="Copy all matching battery codes">
                 📋 Copy ({filteredCells.length})
               </button>
@@ -718,6 +794,17 @@ export const CellGradesModal = () => {
               <table className={styles.table}>
                 <thead>
                   <tr>
+                    <th className={styles.selectionColumn}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all cells on this page"
+                        checked={
+                          paginatedCells.length > 0 &&
+                          paginatedCells.every((cell) => selectedBatteryCodes.has(cell.battery_code))
+                        }
+                        onChange={toggleCurrentPageSelection}
+                      />
+                    </th>
                     <th>GRADE</th>
                     <th>BATTERY CODE</th>
                     <th>LEGACY ID</th>
@@ -737,6 +824,14 @@ export const CellGradesModal = () => {
                     const measured = getMeasuredCapacity(cell);
                     return (
                       <tr key={`${cell.battery_code}-${idx}`} className={exact ? styles.exactMatchRow : ""}>
+                        <td className={styles.selectionColumn}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${cell.battery_code}`}
+                            checked={selectedBatteryCodes.has(cell.battery_code)}
+                            onChange={() => toggleCellSelection(cell.battery_code)}
+                          />
+                        </td>
                         <td>
                           <span className={`${styles.gradeBadge} ${getBadgeClass(cell.current_grade)}`}>
                             {cell.current_grade === "Ungraded" ? "INTAKE" : cell.current_grade === "FAULTY" ? "FAULTY" : `GRADE ${cell.current_grade}`}
@@ -898,6 +993,53 @@ export const CellGradesModal = () => {
                 </button>
               </div>
             </div>
+
+            {selectedCells.length > 0 && (
+              <section className={styles.printReport}>
+                <h1>AFTERLIFE INTELLIGENCE — SELECTED CELL GRADES</h1>
+                <p>
+                  {selectedCells.length} selected {selectedCells.length === 1 ? "cell" : "cells"}
+                  {" · "}Generated {new Date().toLocaleString()}
+                </p>
+                <table className={styles.printTable}>
+                  <thead>
+                    <tr>
+                      <th>Grade</th>
+                      <th>Battery code</th>
+                      <th>Legacy ID</th>
+                      <th>Manufacturer / Source</th>
+                      <th>Brand</th>
+                      <th>Chemistry</th>
+                      <th>Nominal Ah</th>
+                      <th>Measured Ah</th>
+                      <th>DCIR mΩ</th>
+                      <th>Intake OCV V</th>
+                      <th>SOH %</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedCells.map((cell) => (
+                      <tr key={cell.battery_code}>
+                        <td>{cell.current_grade || "—"}</td>
+                        <td>{cell.battery_code || "—"}</td>
+                        <td>{cell.legacy_cell_id || "—"}</td>
+                        <td>{cell.manufacturer || "—"}</td>
+                        <td>{cell.brand || "—"}</td>
+                        <td>{cell.chemistry || "—"}</td>
+                        <td>{cell.nominal_capacity_ah ?? "—"}</td>
+                        <td>{getMeasuredCapacity(cell) ?? "—"}</td>
+                        <td>{cell.dcir_mohm ?? "—"}</td>
+                        <td>{cell.intake_ocv_v ?? "—"}</td>
+                        <td>{cell.soh_percent ?? "—"}</td>
+                        <td>{cell.current_state || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+
           </div>
         </div>
       </div>

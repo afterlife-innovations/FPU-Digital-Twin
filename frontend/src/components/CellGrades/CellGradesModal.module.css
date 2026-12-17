@@ -1027,6 +1027,52 @@
   color: #93c5fd;
 }
 
+.toolBtn:disabled,
+.exportPdfBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.exportPdfBtn {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: white;
+  border: 1px solid #60a5fa;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.selectionColumn {
+  width: 42px;
+  text-align: center !important;
+}
+
+.selectionColumn input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.printReport {
+  display: none;
+}
+
+.printTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8pt;
+}
+
+.printTable th,
+.printTable td {
+  border: 1px solid #9ca3af;
+  padding: 5px;
+  text-align: left;
+  vertical-align: top;
+}
+
 /* ================= TABLE STRUCTURE FIX ================= */
 .tableCard {
   background: var(--bg-card, #1e293b);
@@ -1392,4 +1438,70 @@
 .emptyStateClearBtn:hover {
   background: linear-gradient(135deg, #3b82f6, #2563eb);
   box-shadow: 0 0 14px rgba(59, 130, 246, 0.45);
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  .overlay {
+    position: static;
+    background: white;
+    backdrop-filter: none;
+    display: block;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    background: white;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .header,
+  .body > :not(.printReport) {
+    display: none !important;
+  }
+
+  .body {
+    display: block;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .printReport {
+    display: block !important;
+    color: #111827;
+  }
+
+  .printReport h1 {
+    font-size: 16pt;
+    margin: 0 0 5px;
+  }
+
+  .printReport p {
+    font-size: 9pt;
+    margin: 0 0 10px;
+  }
+
+  .printTable th {
+    background: #e5e7eb;
+    color: #111827;
+    font-weight: 700;
+  }
+
+  .printTable th,
+  .printTable td {
+    break-inside: avoid;
+  }
 }
